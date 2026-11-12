@@ -31,6 +31,13 @@
   environment.systemPackages = [
     pkgs.sshfs
     pkgs.pre-commit
+    pkgs.qrencode
+    # `qr`: print a QR code to the terminal, e.g. `echo hi | qr` or `qr hi`.
+    (pkgs.writeShellApplication {
+      name = "qr";
+      runtimeInputs = [ pkgs.qrencode ];
+      text = ''qrencode -t ANSIUTF8 "$@"'';
+    })
   ];
 
   # The mount is created by root, so other users (ted) need `allow_other`;
