@@ -96,17 +96,6 @@ in
             params.cleanoutDays = "30";
           };
         };
-
-        # Shared Excalidraw drawings (open/save with https://ex.internal).
-        # Two-way with the home server, the hub for everyone it is shared
-        # with, which also keeps old versions. The folder id must match the
-        # one declared there (antaba: host/mtp-zamoyski). x1 only for now.
-        folders."${config.home.homeDirectory}/Drawings" = lib.mkIf (currentSystemName == "x1-intel") {
-          id = "drawings";
-          label = "Drawings";
-          type = "sendreceive";
-          devices = [ "mtp-zamoyski" ];
-        };
       };
     };
   };
