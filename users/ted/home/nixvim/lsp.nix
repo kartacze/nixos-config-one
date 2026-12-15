@@ -17,6 +17,12 @@ in
     ];
 
     programs.nixvim = {
+      diagnostic.settings = {
+        virtual_text = true;
+        signs = true;
+        underline = true;
+      };
+
       plugins = {
         nix.enable = true;
 
@@ -27,12 +33,33 @@ in
         lint = {
           enable = true;
 
-          autoCmd.event = [
-            "BufWritePost"
-            "BufReadPost"
-            "BufNewFile"
-            "BufNew"
-          ];
+          autoCmd = {
+            event = [
+              "BufWritePost"
+              "BufReadPost"
+              "BufNewFile"
+              "BufNew"
+              "FileType"
+            ];
+            # eslint_d resolves eslint from its cwd; falling back to the bundled
+            # one fails on Nix (it writes daemon state into the read-only store).
+            callback.__raw = # Lua
+              ''
+                function(args)
+                  local file = vim.api.nvim_buf_get_name(args.buf)
+                  local cwd
+                  if file ~= "" then
+                    for dir in vim.fs.parents(file) do
+                      if vim.uv.fs_stat(dir .. "/node_modules/eslint/package.json") then
+                        cwd = dir
+                        break
+                      end
+                    end
+                  end
+                  require("lint").try_lint(nil, { cwd = cwd })
+                end
+              '';
+          };
 
           lintersByFt = {
             javascript = [
