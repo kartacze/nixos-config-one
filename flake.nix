@@ -44,15 +44,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Frozen nixpkgs that still has Brave (removed upstream). Only used to
-    # get the old passwords out of Brave; drop this input together with
-    # pkgs.brave in users/ted/home-manager.nix once that is done.
     nixpkgs-brave.url = "github:NixOS/nixpkgs/1d060086d60cb76a40cf37109f979d88a5bd6396";
 
-    # Local checkout, so it only exists on x1 (veritas.configs.nixvim.livebook).
-    # After changing the plugin: nix flake update livebook-nvim
     livebook-nvim = {
-      url = "path:/home/ted/workspace/slop/livebook.nvim";
+      url = "github:kartacze/livebook.nvim";
       flake = false;
     };
   };
@@ -111,11 +106,28 @@
         }
       );
 
-      devShells = forAllSystems (system: {
-        default = nixpkgs.legacyPackages.${system}.mkShell {
-          inherit (self.checks.${system}.pre-commit-check) shellHook;
-          buildInputs = self.checks.${system}.pre-commit-check.enabledPackages;
-        };
-      });
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          check = self.checks.${system}.pre-commit-check;
+          # Root the hook binaries in the store so `nix-collect-garbage`
+          # cannot delete the paths baked into .git/hooks.
+          hookTools = pkgs.symlinkJoin {
+            name = "pre-commit-hook-tools";
+            paths = pkgs.lib.unique (check.enabledPackages ++ [ pkgs.prek ]);
+          };
+        in
+        {
+          default = pkgs.mkShell {
+            buildInputs = check.enabledPackages ++ [ hookTools ];
+            shellHook = check.shellHook + ''
+              if [ -n "''${GIT_WC:-}" ]; then
+                ${pkgs.nix}/bin/nix-store --add-root "$GIT_WC/.pre-commit-tools" --indirect --realise ${hookTools} >/dev/null
+              fi
+            '';
+          };
+        }
+      );
     };
 }
